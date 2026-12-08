@@ -244,7 +244,19 @@ def dns_register_domain(request: HttpRequest) -> JsonResponse:
         )
 
     # Resolve the full domain name.
+    if parent_domain and DomainService.get_domain_by_name(parent_domain) is None:
+        return JsonResponse(
+            {'status': 'err', 'error': 'Select an existing parent domain'},
+            status=400,
+            content_type='application/json; charset=utf-8',
+        )
     if '.' in raw_domain:
+        if parent_domain and not raw_domain.endswith(f'.{parent_domain}'):
+            return JsonResponse(
+                {'status': 'err', 'error': 'Domain must be a subdomain of the selected parent'},
+                status=400,
+                content_type='application/json; charset=utf-8',
+            )
         domain_name = raw_domain
     elif parent_domain:
         domain_name = f'{raw_domain}.{parent_domain}'

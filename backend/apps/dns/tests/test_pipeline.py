@@ -174,6 +174,49 @@ class DnsEndpointTests(MailTablesTestCase):
         self.assertIn({'type': 'AAAA', 'name': '@', 'value': '2001:db8::10'}, records)
         self.assertFalse(any(r['type'] == 'A' and ':' in r['value'] for r in records))
 
+    def test_register_accepts_explicit_blank_parent_for_full_domain(self) -> None:
+        response = self.client.post(
+            reverse('dns:register'),
+            {'domain': 'example.co.ke', 'parent_domain': '', 'ip_address': '203.0.113.8'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['domain'], 'example.co.ke')
+
+    def test_register_full_subdomain_with_matching_parent(self) -> None:
+        from backend.apps.domains.models import Domain
+
+        Domain.objects.create(name='parent.test')
+        response = self.client.post(
+            reverse('dns:register'),
+            {
+                'domain': 'mail.parent.test',
+                'parent_domain': 'parent.test',
+                'ip_address': '203.0.113.8',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['domain'], 'mail.parent.test')
+
+    def test_register_rejects_missing_unknown_or_conflicting_parent(self) -> None:
+        from backend.apps.domains.models import Domain
+
+        Domain.objects.create(name='parent.test')
+        for domain, parent in (
+            ('mail', ''),
+            ('mail', 'unknown.test'),
+            ('other.test', 'parent.test'),
+            ('parent.test', 'parent.test'),
+        ):
+            with self.subTest(domain=domain, parent=parent):
+                response = self.client.post(
+                    reverse('dns:register'),
+                    {'domain': domain, 'parent_domain': parent, 'ip_address': '203.0.113.8'},
+                )
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(
+            Domain.objects.filter(name__in=['mail.unknown.test', 'other.test']).exists()
+        )
+
     def test_register_rejects_a_bad_name_without_creating_anything(self) -> None:
         response = self.client.post(reverse('dns:register'), {'domain': 'not a domain'})
         self.assertEqual(response.status_code, 400)

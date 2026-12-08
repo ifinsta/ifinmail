@@ -118,18 +118,19 @@
             <form id="register-domain-form-inner">
                 {% csrf_token %}
                 <div class="ifinmail-form-group">
-                    <label class="ifinmail-label" for="new-domain-input">{% trans 'Domain Name' %}</label>
+                    <label class="ifinmail-label" for="new-domain-input">{% trans 'Domain Name' %} <span class="ifinmail-required" aria-hidden="true">*</span></label>
                     <input id="new-domain-input" aria-describedby="new-domain-help" type="text" placeholder="{% trans 'example.com or mail' %}" class="ifinmail-input ifinmail-input--full" autocomplete="off" required>
-                    <small id="new-domain-help" class="ifinmail-help-text">{% trans 'Enter a full domain (example.com) or a prefix (mail) and select its parent.' %}</small>
+                    <small id="new-domain-help" class="ifinmail-help-text">{% trans 'Enter a full domain (example.com) or a subdomain prefix (mail).' %}</small>
                 </div>
-                <div class="ifinmail-form-group ifinmail-hidden" id="parent-domain-group">
+                <div class="ifinmail-form-group" id="parent-domain-group">
                     <label class="ifinmail-label" for="parent-domain-select">{% trans 'Parent Domain' %}</label>
-                    <select id="parent-domain-select" class="ifinmail-input ifinmail-input--full">
-                        <option value="">{% trans 'Select parent domain...' %}</option>
+                    <select id="parent-domain-select" name="parent_domain" class="ifinmail-input ifinmail-input--full" aria-describedby="parent-domain-help">
+                        <option value="">{% trans 'None (standalone domain)' %}</option>
                         {% for row in dns_registry_rows %}
                         <option value="{{ row.name }}">{{ row.name }}</option>
                         {% endfor %}
                     </select>
+                    <small id="parent-domain-help" class="ifinmail-help-text">{% trans 'Leave as None for a full domain, or choose an existing domain to register a subdomain under it.' %}</small>
                 </div>
                 <div class="ifinmail-form-group" id="ip-address-group">
                     <label class="ifinmail-label" for="new-domain-ip">{% trans 'IP address' %} <span class="ifinmail-required" aria-hidden="true">*</span></label>

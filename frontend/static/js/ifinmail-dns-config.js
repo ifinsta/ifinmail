@@ -24,6 +24,7 @@
         var input = document.getElementById('new-domain-input');
         if (input) {
             input.value = '';
+            input.setCustomValidity('');
             input.focus();
         }
         resetFormState();
@@ -37,14 +38,13 @@
     }
 
     function resetFormState() {
-        var parentGroup = document.getElementById('parent-domain-group');
         var parentSelect = document.getElementById('parent-domain-select');
         var ipInput = document.getElementById('new-domain-ip');
         var result = document.getElementById('register-result');
-        hide(parentGroup);
         if (parentSelect) {
             parentSelect.value = '';
             parentSelect.required = false;
+            parentSelect.setCustomValidity('');
         }
         if (ipInput) {
             ipInput.value = '';
@@ -56,19 +56,13 @@
 
     function onDomainInput() {
         var input = document.getElementById('new-domain-input');
-        var parentGroup = document.getElementById('parent-domain-group');
         var parentSelect = document.getElementById('parent-domain-select');
-        if (!input || !parentGroup || !parentSelect) return;
+        if (!input || !parentSelect) return;
 
         var val = input.value.trim();
-        var needsParent = !!val && val.indexOf('.') === -1;
-        parentSelect.required = needsParent;
-        if (needsParent) {
-            show(parentGroup);
-        } else {
-            hide(parentGroup);
-            parentSelect.value = '';
-        }
+        parentSelect.required = !!val && val.indexOf('.') === -1;
+        parentSelect.setCustomValidity('');
+        input.setCustomValidity('');
     }
 
     function validateIP(ip) {
@@ -101,10 +95,25 @@
         if (!domainInput || !ipInput || !result || !registerBtn || registerBtn.disabled) return;
 
         var domain = domainInput.value.trim();
-        if (!domain) return;
+        if (!domain) {
+            domainInput.setCustomValidity('Enter a domain name or subdomain prefix.');
+            domainInput.reportValidity();
+            return;
+        }
 
-        var parentDomain = domain.indexOf('.') === -1 && parentSelect ? parentSelect.value : '';
+        var parentDomain = parentSelect ? parentSelect.value : '';
         var ipAddress = ipInput.value.trim();
+        if (domain.indexOf('.') === -1 && !parentDomain) {
+            parentSelect.setCustomValidity('Choose a parent domain for this prefix.');
+            parentSelect.reportValidity();
+            return;
+        }
+        if (parentDomain && domain.indexOf('.') !== -1 &&
+                !domain.toLowerCase().endsWith('.' + parentDomain.toLowerCase())) {
+            domainInput.setCustomValidity('Enter a subdomain of the selected parent, or select None.');
+            domainInput.reportValidity();
+            return;
+        }
 
         if (!validateIP(ipAddress)) {
             ipInput.setCustomValidity('Enter a valid IPv4 or IPv6 address.');
@@ -346,8 +355,10 @@
 
         // Dynamic form behavior
         var domainInput = document.getElementById('new-domain-input');
+        var parentSelect = document.getElementById('parent-domain-select');
         var ipInput = document.getElementById('new-domain-ip');
         if (domainInput) domainInput.addEventListener('input', onDomainInput);
+        if (parentSelect) parentSelect.addEventListener('change', onDomainInput);
         if (ipInput) {
             ipInput.addEventListener('input', function () {
                 ipInput.setCustomValidity('');

@@ -60,9 +60,16 @@ class DnsPageTests(MailTablesTestCase):
         self.assertContains(response, 'class="ifinmail-form-group" id="ip-address-group"')
         self.assertContains(response, 'for="new-domain-ip"')
         self.assertContains(response, 'aria-describedby="new-domain-ip-help" required')
-        self.assertContains(
-            response, 'class="ifinmail-form-group ifinmail-hidden" id="parent-domain-group"'
-        )
+
+    def test_parent_selector_is_visible_with_blank_and_existing_domains(self) -> None:
+        from backend.apps.domains.models import Domain
+
+        Domain.objects.create(name='parent.test')
+        response = self.render_page()
+        self.assertContains(response, 'class="ifinmail-form-group" id="parent-domain-group"')
+        self.assertContains(response, '<option value="">None (standalone domain)</option>')
+        self.assertContains(response, '<option value="parent.test">parent.test</option>')
+        self.assertContains(response, 'aria-describedby="parent-domain-help"')
 
     def test_spf_copy_button_carries_the_plain_value(self) -> None:
         response = self.render_page()

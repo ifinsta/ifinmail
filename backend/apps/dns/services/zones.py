@@ -103,7 +103,7 @@ def render_zone_file(zone: str, records: list[ZoneRecord], serial: int) -> str:
 class ZoneService:
     @staticmethod
     def domain_ip(zone: str) -> str | None:
-        """Per-domain override stored on ``Domain.ip_address`` (subdomain IP), if any."""
+        """Per-domain DNS destination stored on ``Domain.ip_address``, if any."""
         try:
             from backend.apps.domains.models import Domain as _Domain
 
@@ -130,8 +130,9 @@ class ZoneService:
     def managed_records(zone: str, ip_address: str | None = None) -> list[ZoneRecord]:
         """The records ifinmail generates for ``zone``: mail, nameservers, CAA, discovery."""
         ip_address = ip_address or ZoneService.domain_ip(zone)
-        ipv4 = ip_address or DNSServerConfig.server_ipv4()
+        ipv4 = ip_address if ip_address and ':' not in ip_address else DNSServerConfig.server_ipv4()
         ipv6 = DNSServerConfig.server_ipv6()
+        override_is_ipv6 = bool(ip_address and ':' in ip_address)
         mail_host = DNSServerConfig.mail_hostname() or f'mail.{zone}'
         records: list[ZoneRecord] = []
         for rec in DNSService.build_records(zone, ipv4, ip_address=ip_address):
@@ -146,7 +147,7 @@ class ZoneService:
                     priority=rec.priority if rec.type == 'MX' else None,
                 )
             )
-        if ipv6:
+        if ipv6 and not override_is_ipv6:
             records += [
                 ZoneRecord(name=name, type='AAAA', value=ipv6) for name in ('@', 'mail', 'mta-sts')
             ]
@@ -171,8 +172,9 @@ class ZoneService:
                     glue_name = _in_zone(host, zone)
                     child_ip = ZoneService.domain_ip(child) or ipv4
                     if glue_name and glue_name != '@':
-                        records.append(ZoneRecord(name=glue_name, type='A', value=child_ip))
-                        if ipv6:
+                        kind = 'AAAA' if ':' in child_ip else 'A'
+                        records.append(ZoneRecord(name=glue_name, type=kind, value=child_ip))
+                        if ipv6 and kind == 'A':
                             records.append(ZoneRecord(name=glue_name, type='AAAA', value=ipv6))
         # RFC 6186: lets mail clients find the right ports from the domain alone.
         for name, port in (

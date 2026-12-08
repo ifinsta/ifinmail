@@ -130,7 +130,9 @@ class DnsEndpointTests(MailTablesTestCase):
             patch(_LOOKUP, return_value=[]),
             patch('backend.apps.dns.services.DNSService.get_server_ip', return_value='203.0.113.5'),
         ):
-            response = self.client.post(reverse('dns:register'), {'domain': 'newdomain.test'})
+            response = self.client.post(
+                reverse('dns:register'), {'domain': 'newdomain.test', 'ip_address': '203.0.113.8'}
+            )
         data = json.loads(response.content)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(data['status'], 'ok')
@@ -139,6 +141,38 @@ class DnsEndpointTests(MailTablesTestCase):
         self.assertEqual(steps['DNS records'], 'manual')
         dkim = next(r for r in data['records'] if '_domainkey' in r['name'])
         self.assertNotIn('<add-dkim-key>', dkim['value'])
+        from backend.apps.domains.models import Domain
+
+        self.assertEqual(Domain.objects.get(name='newdomain.test').ip_address, '203.0.113.8')
+        self.assertIn({'type': 'A', 'name': '@', 'value': '203.0.113.8'}, data['records'])
+
+    def test_register_requires_valid_ip_before_provisioning(self) -> None:
+        from backend.apps.domains.models import Domain
+
+        response = self.client.post(reverse('dns:register'), {'domain': 'newdomain.test'})
+        self.assertEqual(response.status_code, 400)
+        for ip in ('', '999.0.0.1', 'not-an-ip', 'fe80::1%eth0'):
+            with self.subTest(ip=ip):
+                response = self.client.post(
+                    reverse('dns:register'), {'domain': 'newdomain.test', 'ip_address': ip}
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('IP', response.json()['error'])
+        self.assertFalse(Domain.objects.filter(name='newdomain.test').exists())
+
+    def test_register_prefix_with_parent_and_ipv6_destination(self) -> None:
+        from backend.apps.domains.models import Domain
+
+        Domain.objects.create(name='parent.test')
+        response = self.client.post(
+            reverse('dns:register'),
+            {'domain': 'child', 'parent_domain': 'parent.test', 'ip_address': '2001:0db8::10'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Domain.objects.get(name='child.parent.test').ip_address, '2001:db8::10')
+        records = response.json()['records']
+        self.assertIn({'type': 'AAAA', 'name': '@', 'value': '2001:db8::10'}, records)
+        self.assertFalse(any(r['type'] == 'A' and ':' in r['value'] for r in records))
 
     def test_register_rejects_a_bad_name_without_creating_anything(self) -> None:
         response = self.client.post(reverse('dns:register'), {'domain': 'not a domain'})

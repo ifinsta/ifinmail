@@ -195,6 +195,7 @@ class DNSService:
         ip_address: str | None = None,
     ) -> list[DNSRecord]:
         resolved_ip = ip_address or server_ip
+        address_type = 'AAAA' if ':' in resolved_ip else 'A'
         mail_hostname = os.environ.get('MAIL_HOSTNAME', f'mail.{domain}')
         dkim_selector = os.environ.get('DKIM_SELECTOR', 'default')
         dmarc_policy = os.environ.get('DMARC_POLICY', 'quarantine')
@@ -214,9 +215,9 @@ class DNSService:
         )
 
         return [
-            DNSRecord(type='A', name='@', value=resolved_ip, ttl=ttl),
-            DNSRecord(type='A', name='mail', value=resolved_ip, ttl=ttl),
-            DNSRecord(type='A', name='mta-sts', value=resolved_ip, ttl=ttl),
+            DNSRecord(type=address_type, name='@', value=resolved_ip, ttl=ttl),
+            DNSRecord(type=address_type, name='mail', value=resolved_ip, ttl=ttl),
+            DNSRecord(type=address_type, name='mta-sts', value=resolved_ip, ttl=ttl),
             DNSRecord(type='CNAME', name='autoconfig', value=mail_hostname, ttl=ttl),
             DNSRecord(type='CNAME', name='autodiscover', value=mail_hostname, ttl=ttl),
             DNSRecord(type='MX', name='@', value=mail_hostname, priority=10, ttl=ttl),

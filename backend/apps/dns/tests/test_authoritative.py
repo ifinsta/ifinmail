@@ -102,6 +102,12 @@ class ManagedRecordTests(_Base):
         zone = self.zone()
         self.assertFalse(any('_domainkey' in r.name for r in self.managed(zone)))
 
+    def test_explicit_ipv6_destination_uses_aaaa_not_a(self) -> None:
+        records = ZoneService.managed_records('ifinmail.test', ip_address='2001:db8::10')
+        addresses = [r for r in records if r.name in ('@', 'mail', 'mta-sts')]
+        self.assertTrue(any(r.type == 'AAAA' and r.value == '2001:db8::10' for r in addresses))
+        self.assertFalse(any(r.type == 'A' and ':' in r.value for r in records))
+
     def test_ipv6_adds_aaaa_records(self) -> None:
         zone = self.zone()
         with patch.dict(os.environ, {'SERVER_IPV6': '2001:db8::5'}):

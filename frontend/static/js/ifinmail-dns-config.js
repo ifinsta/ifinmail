@@ -13,7 +13,6 @@
 
     function show(el) { if (el) el.classList.remove('ifinmail-hidden'); }
     function hide(el) { if (el) el.classList.add('ifinmail-hidden'); }
-    function isHidden(el) { return el && el.classList.contains('ifinmail-hidden'); }
 
     /* ── Register Domain Modal ─────────────────────────────── */
 
@@ -39,14 +38,18 @@
 
     function resetFormState() {
         var parentGroup = document.getElementById('parent-domain-group');
-        var ipGroup = document.getElementById('ip-address-group');
         var parentSelect = document.getElementById('parent-domain-select');
         var ipInput = document.getElementById('new-domain-ip');
         var result = document.getElementById('register-result');
         hide(parentGroup);
-        hide(ipGroup);
-        if (parentSelect) parentSelect.value = '';
-        if (ipInput) ipInput.value = '';
+        if (parentSelect) {
+            parentSelect.value = '';
+            parentSelect.required = false;
+        }
+        if (ipInput) {
+            ipInput.value = '';
+            ipInput.setCustomValidity('');
+        }
         hide(result);
         if (result) result.textContent = '';
     }
@@ -54,43 +57,32 @@
     function onDomainInput() {
         var input = document.getElementById('new-domain-input');
         var parentGroup = document.getElementById('parent-domain-group');
-        var ipGroup = document.getElementById('ip-address-group');
-        if (!input || !parentGroup || !ipGroup) return;
+        var parentSelect = document.getElementById('parent-domain-select');
+        if (!input || !parentGroup || !parentSelect) return;
 
         var val = input.value.trim();
-        if (!val) {
-            hide(parentGroup);
-            hide(ipGroup);
-            return;
-        }
-
-        if (val.indexOf('.') !== -1) {
-            // User is typing an FQDN — hide parent dropdown, show IP if subdomain detected
-            hide(parentGroup);
-            var parts = val.split('.');
-            if (parts.length > 2) { show(ipGroup); } else { hide(ipGroup); }
-        } else {
-            // Short label — show parent dropdown
+        var needsParent = !!val && val.indexOf('.') === -1;
+        parentSelect.required = needsParent;
+        if (needsParent) {
             show(parentGroup);
-            var parentSelect = document.getElementById('parent-domain-select');
-            var hasParent = parentSelect && parentSelect.value;
-            if (hasParent) { show(ipGroup); } else { hide(ipGroup); }
-        }
-    }
-
-    function onParentSelect() {
-        var input = document.getElementById('new-domain-input');
-        var ipGroup = document.getElementById('ip-address-group');
-        if (!input || !ipGroup) return;
-        var val = input.value.trim();
-        if (val && val.indexOf('.') === -1) {
-            var parentSelect = document.getElementById('parent-domain-select');
-            if (parentSelect && parentSelect.value) { show(ipGroup); } else { hide(ipGroup); }
+        } else {
+            hide(parentGroup);
+            parentSelect.value = '';
         }
     }
 
     function validateIP(ip) {
         if (!ip) return false;
+        if (ip.indexOf(':') !== -1) {
+            // URL parsing validates IPv6 compression and embedded IPv4 syntax.
+            if (!/^[0-9a-f:.]+$/i.test(ip)) return false;
+            try {
+                new URL('http://[' + ip + ']/');
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
         var parts = ip.split('.');
         if (parts.length !== 4) return false;
         for (var i = 0; i < 4; i++) {
@@ -106,32 +98,17 @@
         var ipInput = document.getElementById('new-domain-ip');
         var result = document.getElementById('register-result');
         var registerBtn = document.querySelector('[data-action="register-domain"]');
-        if (!domainInput || !result || !registerBtn) return;
+        if (!domainInput || !ipInput || !result || !registerBtn || registerBtn.disabled) return;
 
         var domain = domainInput.value.trim();
         if (!domain) return;
 
-        var parentDomain = '';
-        var ipAddress = '';
+        var parentDomain = domain.indexOf('.') === -1 && parentSelect ? parentSelect.value : '';
+        var ipAddress = ipInput.value.trim();
 
-        if (parentSelect && !isHidden(parentSelect.closest('.ifinmail-form-group'))) {
-            parentDomain = parentSelect.value;
-        }
-        if (ipInput && !isHidden(ipInput.closest('.ifinmail-form-group'))) {
-            ipAddress = ipInput.value.trim();
-        }
-
-        // Client-side validation
-        var isSubdomain = (domain.indexOf('.') === -1 && parentDomain) ||
-                          (domain.indexOf('.') !== -1 && domain.split('.').length > 2);
-        if (isSubdomain && !ipAddress) {
-            show(result);
-            result.textContent = 'Error: IP address is required for subdomains';
-            return;
-        }
-        if (ipAddress && !validateIP(ipAddress)) {
-            show(result);
-            result.textContent = 'Error: Invalid IP address format';
+        if (!validateIP(ipAddress)) {
+            ipInput.setCustomValidity('Enter a valid IPv4 or IPv6 address.');
+            ipInput.reportValidity();
             return;
         }
 
@@ -142,7 +119,7 @@
         var formData = new FormData();
         formData.append('domain', domain);
         if (parentDomain) formData.append('parent_domain', parentDomain);
-        if (ipAddress) formData.append('ip_address', ipAddress);
+        formData.append('ip_address', ipAddress);
 
         fetch(registerBtn.dataset.url, {
             method: 'POST',
@@ -369,16 +346,11 @@
 
         // Dynamic form behavior
         var domainInput = document.getElementById('new-domain-input');
-        var parentSelect = document.getElementById('parent-domain-select');
+        var ipInput = document.getElementById('new-domain-ip');
         if (domainInput) domainInput.addEventListener('input', onDomainInput);
-        if (parentSelect) parentSelect.addEventListener('change', onParentSelect);
-
-        // Register domain (footer button)
-        var registerBtns = document.querySelectorAll('[data-action="register-domain"]');
-        for (var j = 0; j < registerBtns.length; j++) {
-            registerBtns[j].addEventListener('click', function (e) {
-                e.preventDefault();
-                registerDomain();
+        if (ipInput) {
+            ipInput.addEventListener('input', function () {
+                ipInput.setCustomValidity('');
             });
         }
 

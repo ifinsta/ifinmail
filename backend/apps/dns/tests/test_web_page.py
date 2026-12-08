@@ -55,6 +55,15 @@ class DnsPageTests(MailTablesTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse('accounts:login'), response['Location'])
 
+    def test_registration_ip_field_is_visible_required_and_labelled(self) -> None:
+        response = self.render_page()
+        self.assertContains(response, 'class="ifinmail-form-group" id="ip-address-group"')
+        self.assertContains(response, 'for="new-domain-ip"')
+        self.assertContains(response, 'aria-describedby="new-domain-ip-help" required')
+        self.assertContains(
+            response, 'class="ifinmail-form-group ifinmail-hidden" id="parent-domain-group"'
+        )
+
     def test_spf_copy_button_carries_the_plain_value(self) -> None:
         response = self.render_page()
         self.assertContains(response, 'data-value="v=spf1 mx -all"')
@@ -205,7 +214,9 @@ class DnsRegisterDefersVerificationTests(MailTablesTestCase):
             patch(LOOKUP, side_effect=AssertionError('registration must not run live DNS')),
             patch(SERVICE_IP, return_value='203.0.113.5'),
         ):
-            response = self.client.post(reverse('dns:register'), {'domain': 'newdomain.test'})
+            response = self.client.post(
+                reverse('dns:register'), {'domain': 'newdomain.test', 'ip_address': '203.0.113.8'}
+            )
         data = json.loads(response.content)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(data['status'], 'ok')

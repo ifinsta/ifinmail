@@ -118,12 +118,12 @@
             <form id="register-domain-form-inner">
                 {% csrf_token %}
                 <div class="ifinmail-form-group">
-                    <label class="ifinmail-label">{% trans 'Domain Name' %}</label>
-                    <input id="new-domain-input" type="text" placeholder="{% trans 'example.com or mail' %}" class="ifinmail-input ifinmail-input--full" autocomplete="off" required>
-                    <small class="ifinmail-help-text">{% trans 'Type a full domain (example.com) or a subdomain prefix (mail). For subdomains, select the parent below.' %}</small>
+                    <label class="ifinmail-label" for="new-domain-input">{% trans 'Domain Name' %}</label>
+                    <input id="new-domain-input" aria-describedby="new-domain-help" type="text" placeholder="{% trans 'example.com or mail' %}" class="ifinmail-input ifinmail-input--full" autocomplete="off" required>
+                    <small id="new-domain-help" class="ifinmail-help-text">{% trans 'Enter a full domain (example.com) or a prefix (mail) and select its parent.' %}</small>
                 </div>
-                <div class="ifinmail-form-group ifinmail-form-group--hidden" id="parent-domain-group">
-                    <label class="ifinmail-label">{% trans 'Parent Domain' %}</label>
+                <div class="ifinmail-form-group ifinmail-hidden" id="parent-domain-group">
+                    <label class="ifinmail-label" for="parent-domain-select">{% trans 'Parent Domain' %}</label>
                     <select id="parent-domain-select" class="ifinmail-input ifinmail-input--full">
                         <option value="">{% trans 'Select parent domain...' %}</option>
                         {% for row in dns_registry_rows %}
@@ -131,17 +131,17 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="ifinmail-form-group ifinmail-form-group--hidden" id="ip-address-group">
-                    <label class="ifinmail-label">{% trans 'IP Address' %} <span class="ifinmail-required">*</span></label>
-                    <input id="new-domain-ip" type="text" placeholder="192.168.1.1" class="ifinmail-input ifinmail-input--full" autocomplete="off">
-                    <small class="ifinmail-help-text">{% trans 'Required for subdomains. The IP this subdomain will resolve to.' %}</small>
+                <div class="ifinmail-form-group" id="ip-address-group">
+                    <label class="ifinmail-label" for="new-domain-ip">{% trans 'IP address' %} <span class="ifinmail-required" aria-hidden="true">*</span></label>
+                    <input id="new-domain-ip" name="ip_address" type="text" placeholder="203.0.113.10" class="ifinmail-input ifinmail-input--full" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="new-domain-ip-help" required>
+                    <small id="new-domain-ip-help" class="ifinmail-help-text">{% trans 'Enter the IPv4 or IPv6 address this domain or subdomain should resolve to.' %}</small>
                 </div>
             </form>
-            <pre id="register-result" class="ifinmail-codebox ifinmail-hidden"></pre>
+            <pre id="register-result" class="ifinmail-codebox ifinmail-hidden" role="status" aria-live="polite"></pre>
         </div>
         <div class="ifinmail-modal-footer">
             <button type="button" class="ifinmail-btn ifinmail-btn--ghost" data-action="close-register-modal">{% trans 'Cancel' %}</button>
-            <button type="button" class="ifinmail-btn ifinmail-btn--primary" data-action="register-domain" data-url="{% url 'dns:register' %}">{% trans 'Register' %}</button>
+            <button type="submit" form="register-domain-form-inner" class="ifinmail-btn ifinmail-btn--primary" data-action="register-domain" data-url="{% url 'dns:register' %}">{% trans 'Register' %}</button>
         </div>
     </div>
 </div>
